@@ -7,23 +7,32 @@ import "core:math/linalg"
 Bullets::struct{
     position:rl.Vector2,
     acceleration:rl.Vector2,
-    disabled:bool,
+    disabled:bool, 
     color:rl.Color
 }
 
+Enemies::struct{
+    position:rl.Vector2,
+    acceleration:rl.Vector2,
+}
 
-insideCamera:: proc(camara:rl.Camera2D,rectan:rl.Rectangle,bullets:[]Bullets){
+insideCamera:: proc(camara:rl.Camera2D,rectan:rl.Rectangle,bullets:^[dynamic]Bullets){
     rl.BeginMode2D(camara)
             rl.DrawRectangleRec(rectan, rl.MAROON);
-            for &bullet in bullets{
-                if bullet.disabled do continue
-                bullet.position+=bullet.acceleration
-                rl.DrawCircle(i32(bullet.position.x),i32(bullet.position.y),20.5,bullet.color)
+            idx:int
+            for idx < len(bullets){
+                if bullets[idx].disabled {
+                    ordered_remove(bullets,idx) 
+                    continue
+                }
+                bullets[idx].position+=bullets[idx].acceleration
+                rl.DrawCircle(i32(bullets[idx].position.x),i32(bullets[idx].position.y),20.5,bullets[idx].color)
+                idx += 1
             }
     rl.EndMode2D()
 }
 
-processInput::proc(rectan:^rl.Rectangle, camara:^rl.Camera2D,bullets:^[dynamic]Bullets,idx:^i32,position:rl.Vector2){
+processInput::proc(rectan:^rl.Rectangle, camara:^rl.Camera2D,bullets:^[dynamic]Bullets,position:rl.Vector2){
     
         if (rl.IsKeyDown(rl.KeyboardKey.W)){
             fmt.println("W: ",rectan.y);
@@ -39,7 +48,6 @@ processInput::proc(rectan:^rl.Rectangle, camara:^rl.Camera2D,bullets:^[dynamic]B
             rectan.x+=3.0;
         }
 
-        // keep the camera centered on the rectangle
         camara.target=rl.Vector2{rectan.x + rectan.width/2, rectan.y + rectan.height/2}
 
         if rl.IsMouseButtonPressed(rl.MouseButton.LEFT){
@@ -49,18 +57,17 @@ processInput::proc(rectan:^rl.Rectangle, camara:^rl.Camera2D,bullets:^[dynamic]B
             if dir != 0 {
                 BULLET_RADIUS :: 5.0
                 GAP           :: 4.0
-                half := rectan.width/2 + BULLET_RADIUS + GAP   // a slightly bigger square than the player
+                half := rectan.width/2 + BULLET_RADIUS + GAP   
 
                 scale := half / max(abs(dir.x), abs(dir.y))
                 spawn := center + dir * scale
 
-                bullets[idx^] = Bullets{
+                append(bullets, Bullets{
                     position     = spawn,
                     acceleration = dir * 5.0,
                     disabled     = false,
                     color        = rl.BLACK,
-                }
-                idx^ = (idx^ + 1) % i32(len(bullets))
+                })
             }
         }
 
@@ -74,7 +81,7 @@ main :: proc() {
 
     rl.SetTargetFPS(60);
   
-    proba:rl.Rectangle=rl.Rectangle{x=f32(width/2 - 40),y=f32((height-40)/2),width=(f32)(80.0),height=(f32)(80.0)};
+    proba:rl.Rectangle=rl.Rectangle{x=f32(width/2 - 40),y=f32((height-40)/2),width=f32(80.0),height=f32(80.0)};
 
     camara:rl.Camera2D
     camara.target=rl.Vector2{proba.x,proba.y}
@@ -82,9 +89,8 @@ main :: proc() {
     camara.rotation=0.0
     camara.zoom=1.0
     
-    bullets:= make([dynamic]Bullets,5,5)
+    bullets: [dynamic]Bullets
     defer delete(bullets)
-    idx:i32=0
     for rl.WindowShouldClose()==false {
 
        
@@ -93,12 +99,12 @@ main :: proc() {
         processMaus:rl.Vector2=rl.GetScreenToWorld2D(rl.GetMousePosition(),camara)
 
 
-        processInput(&proba,&camara,&bullets,&idx,processMaus)
+        processInput(&proba,&camara,&bullets,processMaus)
         
 
         rl.BeginDrawing();
             rl.ClearBackground(rl.RAYWHITE);
-            insideCamera(camara,proba,bullets[:])
+            insideCamera(camara,proba,&bullets)
             rl.DrawText("Congrats! on creating a window",100,200,20,rl.LIGHTGRAY);
             // text:string="x:",processMaus.x," y:",processMaus.y
             coordinates:cstring = fmt.ctprintf("x: %.0f y: %.0f",processMaus.x,processMaus.y)
