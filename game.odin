@@ -4,6 +4,7 @@ package main
 import "core:math/rand"
 import "core:fmt"
 import rl "vendor:raylib"
+import "core:math"
 import "core:math/linalg"
 
 
@@ -30,6 +31,16 @@ insideCamera:: proc(camara:rl.Camera2D,rectan:rl.Rectangle,bullets:^[dynamic]Bul
                 rl.DrawRectangleRec(rl.Rectangle{enemies[idx].position.x,enemies[idx].position.y,60,60},enemies[idx].color)
                 idx+=1
             }
+            // circleRad:f32=math.sqrt(((rectan.width/2)*(rectan.width/2)+((rectan.height/2)*(rectan.height/2))))
+            mouse:rl.Vector2=rl.GetScreenToWorld2D(rl.GetMousePosition(),camara)
+            center    := rl.Vector2{rectan.x + rectan.width/2, rectan.y + rectan.height/2}
+            circleRad := linalg.length(rl.Vector2{rectan.width/2, rectan.height/2})
+
+            dir   := mouse - center
+            angle := math.to_degrees(math.atan2(dir.y, dir.x))   // where the mouse is, in degrees
+
+            SPREAD :: 30.0   // half the arc width, in degrees
+            rl.DrawRing(center, circleRad+2, circleRad + 8, angle - SPREAD, angle + SPREAD, 16, rl.GRAY)
     rl.EndMode2D()
 }
 
@@ -101,7 +112,7 @@ generateEnemies::proc(player:rl.Rectangle, camara:rl.Camera2D) -> Enemies{
 }
 
 
-checkColisions::proc(bullets:^[dynamic]Bullets,enemies:^[dynamic]Enemies,play:^Player){
+checkColisions::proc(bullets:^[dynamic]Bullets,enemies:^[dynamic]Enemies,play:^Player,state:^Scenes){
     for &b in bullets {
         if b.disabled do continue
         for &e in enemies {
@@ -120,6 +131,9 @@ checkColisions::proc(bullets:^[dynamic]Bullets,enemies:^[dynamic]Enemies,play:^P
         if e.disabled do continue
         if rl.CheckCollisionRecs(rl.Rectangle{e.position.x,e.position.y,SIZE_ENEMY,SIZE_ENEMY},play.rect){
             play.life-=1
+            if play.life==0{
+                state^=.GAME_OVER
+            }
             e.disabled=true
         }
     }

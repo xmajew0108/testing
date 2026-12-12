@@ -3,6 +3,7 @@ package main
 import "core:math/rand"
 import "core:fmt"
 import rl "vendor:raylib"
+import "core:math"
 import "core:math/linalg"
 
 
@@ -31,7 +32,8 @@ Player::struct{
 Scenes::enum{
     MENU,
     GAME,
-    GAME_OVER
+    GAME_OVER,
+    QUIT
 }
 
 
@@ -52,35 +54,50 @@ main :: proc() {
     play.rect=rl.Rectangle{x=f32(width/2 - 40),y=f32((height-40)/2),width=f32(80.0),height=f32(80.0)};
     play.life=10
     play.puntiation=0
-
+    fmt.println("info rectangles %.2f %.2f %.2f %.2f",play.rect)
     camara:rl.Camera2D
     camara.target=rl.Vector2{play.rect.x,play.rect.y}
     camara.offset=rl.Vector2{f32(rl.GetRenderWidth()/2.0),f32(rl.GetRenderHeight()/2.0)}
     camara.rotation=0.0
     camara.zoom=1.0
-    
+    // circleRad:f32=math.sqrt(((play.rect.width/2)*(play.rect.width/2)+((play.rect.height/2)*(play.rect.height/2))))
+
     bullets: [dynamic]Bullets
-    defer delete(bullets)
+    defer {
+        delete(bullets)
+        fmt.println("Bullets deleted")
+    }
     enemiesArr: [dynamic]Enemies
-    defer delete(enemiesArr)
-    for rl.WindowShouldClose()==false {
+    defer {
+        delete(enemiesArr)
+        fmt.println("enemies deleted")
+    }
+
+    decres:f32=0.0
+    puntuation:i32=30
+    for rl.WindowShouldClose()==false && CurrentState!=Scenes.QUIT{
         rl.BeginDrawing();
         processMaus:rl.Vector2=rl.GetScreenToWorld2D(rl.GetMousePosition(),camara)
        
         if CurrentState == Scenes.GAME{
 
             spawnTimer+=rl.GetFrameTime()
-            if spawnTimer>=SPAWN_INTERVAL{
+            if spawnTimer>=(SPAWN_INTERVAL-decres){
                 spawnTimer-=SPAWN_INTERVAL
+                if i32(play.puntiation)%puntuation==0{
+                    fmt.println("SPAWNTIME decressed")
+                    decres+=0.8
+                    puntuation+=10
+                }
                 append(&enemiesArr,generateEnemies(play.rect, camara))
             }
             processInput(&play.rect,&camara,&bullets,processMaus)
-            checkColisions(&bullets,&enemiesArr,&play)
+            checkColisions(&bullets,&enemiesArr,&play,&CurrentState)
         }
         
             if CurrentState == Scenes.MENU{
                 rl.ClearBackground(rl.BLUE);
-                
+                genMenu(&CurrentState)
             }else if CurrentState==Scenes.GAME{
                 rl.ClearBackground(rl.RAYWHITE);
 
@@ -90,7 +107,7 @@ main :: proc() {
                 rl.DrawText(coordinates,30,30,20,rl.RED)
                 rl.DrawText(infoGm,60,60,20,rl.RED)
             }else if CurrentState==Scenes.GAME_OVER{
-
+                rl.ClearBackground(rl.BLACK)
             }
             
         rl.EndDrawing();
