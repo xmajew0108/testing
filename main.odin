@@ -1,5 +1,6 @@
 package main
 
+import "core:math/rand"
 import "core:fmt"
 import rl "vendor:raylib"
 import "core:math/linalg"
@@ -14,9 +15,38 @@ Bullets::struct{
 Enemies::struct{
     position:rl.Vector2,
     acceleration:rl.Vector2,
+    color:rl.Color
 }
 
-insideCamera:: proc(camara:rl.Camera2D,rectan:rl.Rectangle,bullets:^[dynamic]Bullets){
+generateEnemies::proc(player:rl.Rectangle) -> Enemies{
+    randVal:int = rand.int_range(0,3)
+    enemy:Enemies
+    switch (randVal){
+        case 0:
+            y:int=(rand.int_range(0,int(rl.GetScreenHeight())))
+            enemy.position=rl.Vector2{f32(0),f32(y)}
+            break;
+        case 1:
+            x:int=(rand.int_range(0,int(rl.GetScreenWidth())))
+            enemy.position=rl.Vector2{f32(x),f32(0)}
+            break;
+        case 2:
+            y:int=(rand.int_range(0,int(rl.GetScreenHeight())))
+            enemy.position=rl.Vector2{f32(rl.GetScreenWidth()),f32(y)}
+            break;
+        case 3:
+            x:int=(rand.int_range(0,int(rl.GetScreenWidth())))
+            enemy.position=rl.Vector2{f32(x),f32(rl.GetScreenHeight())}
+            break;
+    }
+    enemy.acceleration=(linalg.normalize(enemy.position+rl.Vector2{player.x,player.y}))*5.0
+    enemy.color=rl.BLUE
+    return enemy
+}
+
+
+
+insideCamera:: proc(camara:rl.Camera2D,rectan:rl.Rectangle,bullets:^[dynamic]Bullets,enemies:^[dynamic]Enemies){
     rl.BeginMode2D(camara)
             rl.DrawRectangleRec(rectan, rl.MAROON);
             idx:int
@@ -28,6 +58,10 @@ insideCamera:: proc(camara:rl.Camera2D,rectan:rl.Rectangle,bullets:^[dynamic]Bul
                 bullets[idx].position+=bullets[idx].acceleration
                 rl.DrawCircle(i32(bullets[idx].position.x),i32(bullets[idx].position.y),20.5,bullets[idx].color)
                 idx += 1
+            }
+            for &enemy in enemies{
+                enemy.position+=enemy.acceleration
+                rl.DrawRectangleRec(rl.Rectangle{enemy.position.x,enemy.position.y,60,60},enemy.color)
             }
     rl.EndMode2D()
 }
@@ -91,20 +125,22 @@ main :: proc() {
     
     bullets: [dynamic]Bullets
     defer delete(bullets)
+    enemiesArr: [dynamic]Enemies
+    defer delete(enemiesArr)
     for rl.WindowShouldClose()==false {
 
        
         
 
         processMaus:rl.Vector2=rl.GetScreenToWorld2D(rl.GetMousePosition(),camara)
-
+        append(&enemiesArr,generateEnemies(proba))
 
         processInput(&proba,&camara,&bullets,processMaus)
         
 
         rl.BeginDrawing();
             rl.ClearBackground(rl.RAYWHITE);
-            insideCamera(camara,proba,&bullets)
+            insideCamera(camara,proba,&bullets,&enemiesArr)
             rl.DrawText("Congrats! on creating a window",100,200,20,rl.LIGHTGRAY);
             // text:string="x:",processMaus.x," y:",processMaus.y
             coordinates:cstring = fmt.ctprintf("x: %.0f y: %.0f",processMaus.x,processMaus.y)
